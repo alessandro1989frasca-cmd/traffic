@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDN Traffic Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #00d4ff;
+            --secondary: #ff006e;
+            --accent: #fb5607;
+            --dark-bg: #0a0e27;
+            --card-bg: #1a1f3a;
+            --text-primary: #e0e0ff;
+            --text-secondary: #a0a0c0;
+            --border: #2a2f4a;
+            --success: #00d084;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--dark-bg) 0%, #0f1428 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+            letter-spacing: -1px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1em;
+            font-weight: 300;
+        }
+
+        .file-upload-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            animation: fadeIn 1s ease-out 0.2s both;
+        }
+
+        .upload-card {
+            background: var(--card-bg);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 25px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            transform: translateY(-5px);
+        }
+
+        .upload-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .upload-card:hover::before {
+            opacity: 1;
+        }
+
+        .upload-card h3 {
+            color: var(--primary);
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .upload-card p {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            display: none;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: var(--dark-bg);
+            text-align: center;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .file-input-label:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .file-name {
+            margin-top: 10px;
+            color: var(--success);
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            animation: fadeIn 1s ease-out 0.3s both;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 15px rgba(251, 86, 7, 0.2);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+            animation: fadeIn 1s ease-out 0.4s both;
+        }
+
+        .chart-container {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .chart-container:hover {
+            border-color: var(--primary);
+            box-shadow: 0 8px 32px rgba(0, 212, 255, 0.15);
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chart-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(180deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 2px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+        }
+
+        .channels-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .channel-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: rgba(0, 212, 255, 0.05);
+            border-left: 4px solid var(--primary);
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .channel-item:hover {
+            background: rgba(0, 212, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .channel-name {
+            font-weight: 500;
+        }
+
+        .channel-value {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        .no-data {
+            padding: 40px;
+            text-align: center;
+            color: var(--text-secondary);
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 2px dashed var(--border);
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .file-upload-section {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            padding: 10px;
+        }
+
+        .error-message {
+            background: rgba(255, 0, 110, 0.1);
+            border: 1px solid var(--secondary);
+            color: var(--secondary);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .success-message {
+            background: rgba(0, 208, 132, 0.1);
+            border: 1px solid var(--success);
+            color: var(--success);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        #monthlyTable tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        #monthlyTable tbody tr:hover {
+            background: rgba(0, 212, 255, 0.05);
+        }
+
+        #monthlyTable td {
+            padding: 14px 12px;
+            color: var(--text-primary);
+        }
+
+        #monthlyTable td:nth-child(2),
+        #monthlyTable td:nth-child(3) {
+            text-align: right;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-complete {
+            background: rgba(0, 208, 132, 0.2);
+            color: var(--success);
+            border: 1px solid var(--success);
+        }
+
+        .status-partial {
+            background: rgba(251, 86, 7, 0.2);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+        }
+
+        .cdn-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .cdn-mainstreaming {
+            background-color: #ff3333;
+            box-shadow: 0 0 8px rgba(255, 51, 51, 0.6);
+        }
+
+        .cdn-akamai {
+            background-color: #00d4ff;
+            box-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 30px; margin-bottom: 20px;">
+            <img src="https://www.brandforum.it/wp-content/uploads/2021/06/768px-Logo_of_RAI_2016.svg_.png" alt="RAI Logo" style="height: 80px; filter: brightness(0) invert(1);">
+        </div>
+        <h1>📊 CDN Traffic Dashboard</h1>
+        <p>Mainstreaming & Akamai - Visualizzazione traffico consumato</p>
+        <div style="margin-top: 20px; display: flex; justify-content: center; gap: 30px; font-size: 1.1em;">
+            <div><span class="cdn-indicator cdn-mainstreaming"></span>Mainstreaming</div>
+            <div><span class="cdn-indicator cdn-akamai"></span>Akamai</div>
+        </div>
+        <button id="exportPdfBtn" style="margin-top: 20px; padding: 12px 24px; background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: var(--dark-bg); border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 1em; transition: all 0.3s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">📄 Esporta in PDF</button>
+    </div>
+
+    <div class="error-message" id="errorMessage"></div>
+    <div class="success-message" id="successMessage"></div>
+
+    <div class="file-upload-section">
+        <div class="upload-card">
+            <h3>📁 ContentTraffic</h3>
+            <p>Dati giornalieri (colonna G: originPush)</p>
+            <div class="file-input-wrapper">
+                <input type="file" id="contentTrafficFile" accept=".csv" />
+                <label for="contentTrafficFile" class="file-input-label">Seleziona file CSV</label>
+                <div class="file-name" id="contentTrafficName"></div>
+            </div>
+        </div>
+
+        <div class="upload-card">
+            <h3>📊 TopContentTraffic</h3>
+            <p>Dati aggregati per canale</p>
+            <div class="file-input-wrapper">
+                <input type="file" id="topContentTrafficFile" accept=".csv" />
+                <label for="topContentTrafficFile" class="file-input-label">Seleziona file CSV</label>
+                <div class="file-name" id="topContentTrafficName"></div>
+            </div>
+        </div>
+
+        <div class="upload-card">
+            <h3>🔴 Akamai - MaxBytes by Time</h3>
+            <p>Dati giornalieri (time1day, edgeBytesMax)</p>
+            <div class="file-input-wrapper">
+                <input type="file" id="akamaiMaxBytesFile" accept=".csv" />
+                <label for="akamaiMaxBytesFile" class="file-input-label">Seleziona file CSV</label>
+                <div class="file-name" id="akamaiMaxBytesName"></div>
+            </div>
+        </div>
+
+        <div class="upload-card">
+            <h3>🔴 Akamai - Bytes by Hostname</h3>
+            <p>Dati aggregati per hostname</p>
+            <div class="file-input-wrapper">
+                <input type="file" id="akamaiHostnameFile" accept=".csv" />
+                <label for="akamaiHostnameFile" class="file-input-label">Seleziona file CSV</label>
+                <div class="file-name" id="akamaiHostnameName"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="statsContainer" class="stats-grid" style="display: none;">
+        <div class="stat-card">
+            <div class="stat-value" id="totalTraffic">0 GB</div>
+            <div class="stat-label">Traffico Totale</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="avgDaily">0 GB</div>
+            <div class="stat-label">Media Giornaliera</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="topChannel">-</div>
+            <div class="stat-label">Canale Top</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="daysCount">0</div>
+            <div class="stat-label">Giorni nel Dataset</div>
+        </div>
+    </div>
+
+    <div id="reportDailyContainer" style="display: none; margin-bottom: 40px;">
+        <div class="chart-container">
+            <div class="chart-title">📊 Report Giornaliero Combinato <span style="font-size: 0.8em; font-weight: normal; margin-left: 10px;">(<span class="cdn-indicator cdn-mainstreaming" style="margin: 0;"></span>Mainstreaming + <span class="cdn-indicator cdn-akamai" style="margin: 0;"></span>Akamai + 💚Totale)</span></div>
+            <div class="chart-wrapper" style="height: 450px;">
+                <canvas id="comparisonDailyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="chartsContainer" style="display: none;">
+        <div class="charts-section">
+            <div class="chart-container">
+                <div class="chart-title">Top 10 Canali <span style="font-size: 0.8em; font-weight: normal; margin-left: 10px;">(<span class="cdn-indicator cdn-mainstreaming" style="margin: 0;"></span>Mainstreaming + <span class="cdn-indicator cdn-akamai" style="margin: 0;"></span>Akamai)</span></div>
+                <div class="chart-wrapper">
+                    <canvas id="topChannelsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">Traffico Mensile Aggregato <span style="font-size: 0.8em; font-weight: normal; margin-left: 10px;">(<span class="cdn-indicator cdn-mainstreaming" style="margin: 0;"></span>Mainstreaming + <span class="cdn-indicator cdn-akamai" style="margin: 0;"></span>Akamai)</span></div>
+            <div id="monthlyTableContainer">
+                <table id="monthlyTable" style="width: 100%; border-collapse: collapse;">
+                    <thead style="border-bottom: 2px solid var(--primary);">
+                        <tr>
+                            <th style="text-align: left; padding: 12px; color: var(--primary);">Mese</th>
+                            <th style="text-align: right; padding: 12px; color: var(--primary);">Giorni</th>
+                            <th style="text-align: right; padding: 12px; color: var(--primary);">Traffico (Mainstreaming + Akamai + Totale)</th>
+                            <th style="text-align: center; padding: 12px; color: var(--primary);">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monthlyTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">Elenco Canali Dettagliato <span style="font-size: 0.8em; font-weight: normal; margin-left: 10px;">(<span class="cdn-indicator cdn-mainstreaming" style="margin: 0;"></span>Mainstreaming + <span class="cdn-indicator cdn-akamai" style="margin: 0;"></span>Akamai)</span></div>
+            <div id="channelsListContainer" class="channels-list"></div>
+        </div>
+    </div>
+
+    <div id="noDataMessage" class="no-data">
+        <p>Carica i file CSV per visualizzare i dati e i grafici</p>
+    </div>
+
+    <script>
+        let contentTrafficData = null;
+        let topContentTrafficData = null;
+        let akamaiDailyData = null;
+        let akamaiChannelData = null;
+        let topChannelsChart = null;
+
+        const contentTrafficFile = document.getElementById('contentTrafficFile');
+        const topContentTrafficFile = document.getElementById('topContentTrafficFile');
+        const akamaiMaxBytesFile = document.getElementById('akamaiMaxBytesFile');
+        const akamaiHostnameFile = document.getElementById('akamaiHostnameFile');
+
+        contentTrafficFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('contentTrafficName').textContent = `✓ ${file.name}`;
+                parseContentTraffic(file);
+            }
+        });
+
+        topContentTrafficFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('topContentTrafficName').textContent = `✓ ${file.name}`;
+                parseTopContentTraffic(file);
+            }
+        });
+
+        akamaiMaxBytesFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('akamaiMaxBytesName').textContent = `✓ ${file.name}`;
+                parseAkamaiMaxBytes(file);
+            }
+        });
+
+        akamaiHostnameFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('akamaiHostnameName').textContent = `✓ ${file.name}`;
+                parseAkamaiHostname(file);
+            }
+        });
+
+        function parseContentTraffic(file) {
+            Papa.parse(file, {
+                skipEmptyLines: true,
+                delimiter: ';',
+                header: true,
+                complete: (results) => {
+                    try {
+                        contentTrafficData = processContentTraffic(results.data);
+                        showMessage('File ContentTraffic caricato con successo!', 'success');
+                        updateDashboard();
+                    } catch (error) {
+                        showMessage('Errore nel parsing di ContentTraffic: ' + error.message, 'error');
+                    }
+                },
+                error: (error) => {
+                    showMessage('Errore nella lettura del file: ' + error.message, 'error');
+                }
+            });
+        }
+
+        function parseTopContentTraffic(file) {
+            Papa.parse(file, {
+                skipEmptyLines: true,
+                complete: (results) => {
+                    try {
+                        topContentTrafficData = processTopContentTraffic(results.data);
+                        showMessage('File TopContentTraffic caricato con successo!', 'success');
+                        updateDashboard();
+                    } catch (error) {
+                        showMessage('Errore nel parsing di TopContentTraffic: ' + error.message, 'error');
+                    }
+                },
+                error: (error) => {
+                    showMessage('Errore nella lettura del file: ' + error.message, 'error');
+                }
+            });
+        }
+
+        function parseAkamaiMaxBytes(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    akamaiDailyData = processAkamaiMaxBytes(content);
+                    showMessage('File Akamai MaxBytes caricato con successo!', 'success');
+                    updateDashboard();
+                } catch (error) {
+                    showMessage('Errore nel parsing di Akamai MaxBytes: ' + error.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseAkamaiHostname(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    akamaiChannelData = processAkamaiHostname(content);
+                    showMessage('File Akamai Hostname caricato con successo!', 'success');
+                    updateDashboard();
+                } catch (error) {
+                    showMessage('Errore nel parsing di Akamai Hostname: ' + error.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function processAkamaiMaxBytes(content) {
+            const lines = content.split('\n');
+            let dataStartIdx = -1;
+            
+            // Trova la sezione DATA_START
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].includes('#DATA_START')) {
+                    dataStartIdx = i + 1;
+                    break;
+                }
+            }
+            
+            if (dataStartIdx === -1) throw new Error('Sezione DATA_START non trovata');
+            
+            const result = [];
+            
+            for (let i = dataStartIdx; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line || line.startsWith('#')) break;
+                
+                const parts = line.split(',');
+                if (parts.length >= 2) {
+                    const timestamp = parseInt(parts[0]) * 1000; // Converti a millisecondi
+                    const date = new Date(timestamp).toISOString().substring(0, 10);
+                    const bytes = parseFloat(parts[1]) || 0;
+                    
+                    result.push({ date, value: bytes });
+                }
+            }
+            
+            // Aggrega per giorno
+            const dailyAggregate = {};
+            result.forEach(r => {
+                if (!dailyAggregate[r.date]) dailyAggregate[r.date] = 0;
+                dailyAggregate[r.date] += r.value;
+            });
+            
+            return Object.entries(dailyAggregate)
+                .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+                .map(([date, value]) => ({ date, value }));
+        }
+
+        function processAkamaiHostname(content) {
+            const lines = content.split('\n');
+            let dataStartIdx = -1;
+            
+            // Trova la sezione DATA_START
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].includes('#DATA_START')) {
+                    dataStartIdx = i + 1;
+                    break;
+                }
+            }
+            
+            if (dataStartIdx === -1) throw new Error('Sezione DATA_START non trovata');
+            
+            const result = [];
+            
+            for (let i = dataStartIdx; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line || line.startsWith('#')) break;
+                
+                const parts = line.split(',');
+                if (parts.length >= 2) {
+                    const hostname = parts[0];
+                    const bytes = parseFloat(parts[1]) || 0;
+                    
+                    result.push({ hostname, traffic: bytes });
+                }
+            }
+            
+            // Aggrega per canale (es. raistoria1, raistoria2, raistoria3 → raistoria)
+            const channelAggregate = {};
+            
+            result.forEach(item => {
+                // Estrai solo la parte alfabetica del nome del canale
+                const match = item.hostname.match(/^([a-z]+)/);
+                const channelName = match ? match[1] : item.hostname;
+                
+                if (!channelAggregate[channelName]) {
+                    channelAggregate[channelName] = 0;
+                }
+                channelAggregate[channelName] += item.traffic;
+            });
+            
+            return Object.entries(channelAggregate)
+                .map(([channel, traffic]) => ({ title: channel, traffic }))
+                .sort((a, b) => b.traffic - a.traffic);
+        }
+
+        function processContentTraffic(data) {
+            const dailyAggregate = {};
+
+            data.forEach(row => {
+                if (!row.date || !row.originPush) return;
+
+                // Estrai la data (YYYY-MM-DD)
+                const dateStr = row.date.substring(0, 10);
+                const value = parseFloat(row.originPush) || 0;
+
+                if (!dailyAggregate[dateStr]) {
+                    dailyAggregate[dateStr] = 0;
+                }
+                dailyAggregate[dateStr] += value;
+            });
+
+            // Ordina per data
+            const sorted = Object.entries(dailyAggregate)
+                .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+                .map(([date, value]) => ({ date, value }));
+
+            return sorted;
+        }
+
+        function processTopContentTraffic(data) {
+            // Salta la riga di intestazione
+            return data.slice(1)
+                .filter(row => row[1] && row[2]) // Filtra righe valide
+                .map((row, idx) => ({
+                    title: row[1].replace(/"/g, ''),
+                    traffic: parseFloat(row[2]) || 0,
+                    index: idx
+                }))
+                .sort((a, b) => b.traffic - a.traffic);
+        }
+
+        function updateDashboard() {
+            // Controlla se almeno i dati Mainstreaming sono caricati
+            if (!contentTrafficData || !topContentTrafficData) return;
+
+            // Calcola statistiche Mainstreaming
+            const mainstreaminTotal = contentTrafficData.reduce((sum, d) => sum + d.value, 0);
+            
+            // Se Akamai è caricato, aggiungi i dati
+            let akamaiTotal = 0;
+            let totalDaysCount = new Set();
+            
+            contentTrafficData.forEach(d => totalDaysCount.add(d.date));
+            
+            if (akamaiDailyData) {
+                akamaiTotal = akamaiDailyData.reduce((sum, d) => sum + d.value, 0);
+                akamaiDailyData.forEach(d => totalDaysCount.add(d.date));
+            }
+
+            // Totale cumulativo
+            const totalTraffic = mainstreaminTotal + akamaiTotal;
+            const daysCount = totalDaysCount.size;
+            const avgDaily = daysCount > 0 ? totalTraffic / daysCount : 0;
+            
+            // Trova il top canale complessivo
+            let topChannel = topContentTrafficData[0];
+            if (akamaiChannelData && akamaiChannelData[0].traffic > topChannel.traffic) {
+                topChannel = akamaiChannelData[0];
+            }
+
+            // Aggiorna le statistiche
+            document.getElementById('totalTraffic').textContent = formatBytes(totalTraffic);
+            document.getElementById('avgDaily').textContent = formatBytes(avgDaily);
+            document.getElementById('topChannel').textContent = topChannel.title;
+            document.getElementById('daysCount').textContent = daysCount;
+
+            // Mostra i containers
+            document.getElementById('statsContainer').style.display = 'grid';
+            document.getElementById('chartsContainer').style.display = 'block';
+            document.getElementById('noDataMessage').style.display = 'none';
+
+            // Mostra il report giornaliero solo se entrambi i dati Akamai sono caricati
+            if (akamaiDailyData && akamaiChannelData) {
+                document.getElementById('reportDailyContainer').style.display = 'block';
+            } else {
+                document.getElementById('reportDailyContainer').style.display = 'none';
+            }
+
+            // Crea i grafici
+            createTopChannelsChart();
+            createChannelsList();
+            createMonthlyTable();
+
+            // Se anche i dati Akamai sono caricati, crea i grafici comparativi
+            if (akamaiDailyData && akamaiChannelData) {
+                createComparisonCharts();
+            }
+        }
+
+        function createTopChannelsChart() {
+            const combinedChannels = getCombinedChannels();
+            const top10 = combinedChannels.slice(0, 10);
+            const ctx = document.getElementById('topChannelsChart').getContext('2d');
+
+            if (topChannelsChart) {
+                topChannelsChart.destroy();
+            }
+
+            // Genera colori per le barre
+            const colors = [
+                '#00d4ff', '#ff006e', '#fb5607', '#00d084',
+                '#a370f0', '#ffbe0b', '#3a86ff', '#ff006e',
+                '#8338ec', '#ff006e'
+            ];
+
+            topChannelsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(d => d.name),
+                    datasets: [{
+                        label: 'Traffico (GB)',
+                        data: top10.map(d => d.total / 1e9),
+                        backgroundColor: colors.slice(0, top10.length),
+                        borderRadius: 8,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#e0e0ff',
+                                font: { size: 12, weight: '500' }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#a0a0c0' }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#a0a0c0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createChannelsList() {
+            const container = document.getElementById('channelsListContainer');
+            container.innerHTML = '';
+
+            const combinedChannels = getCombinedChannels();
+
+            combinedChannels.forEach((channel, idx) => {
+                const item = document.createElement('div');
+                item.className = 'channel-item';
+                item.style.animationDelay = `${idx * 50}ms`;
+                
+                let content = `<div class="channel-name">${idx + 1}. ${channel.name}</div>`;
+                content += `<div style="display: flex; gap: 15px; align-items: flex-end;">`;
+                
+                if (channel.mainstreaming > 0) {
+                    content += `<div style="text-align: right;">
+                        <div style="font-size: 0.8em;"><span class="cdn-indicator cdn-mainstreaming"></span>Mainstreaming</div>
+                        <div style="color: #ff3333; font-weight: 600;">${formatBytes(channel.mainstreaming)}</div>
+                    </div>`;
+                }
+                
+                if (channel.akamai > 0) {
+                    content += `<div style="text-align: right;">
+                        <div style="font-size: 0.8em;"><span class="cdn-indicator cdn-akamai"></span>Akamai</div>
+                        <div style="color: #00d4ff; font-weight: 600;">${formatBytes(channel.akamai)}</div>
+                    </div>`;
+                }
+                
+                content += `<div style="text-align: right; border-left: 2px solid var(--success); padding-left: 15px;">
+                    <div style="font-size: 0.8em; color: var(--success);">Totale</div>
+                    <div class="channel-value">${formatBytes(channel.total)}</div>
+                </div>`;
+                content += `</div>`;
+                
+                item.innerHTML = content;
+                container.appendChild(item);
+            });
+        }
+
+        function aggregateByMonth() {
+            const monthlyData = {};
+
+            contentTrafficData.forEach(day => {
+                const yearMonth = day.date.substring(0, 7); // YYYY-MM
+                if (!monthlyData[yearMonth]) {
+                    monthlyData[yearMonth] = {
+                        total: 0,
+                        days: new Set()
+                    };
+                }
+                monthlyData[yearMonth].total += day.value;
+                monthlyData[yearMonth].days.add(day.date);
+            });
+
+            // Converti in array ordinato
+            const sorted = Object.entries(monthlyData)
+                .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+                .map(([month, data]) => {
+                    // Calcola il numero di giorni effettivi nel mese
+                    const [year, monthNum] = month.split('-');
+                    const daysInMonth = new Date(year, monthNum, 0).getDate();
+                    
+                    return {
+                        month,
+                        traffic: data.total,
+                        daysCount: data.days.size,
+                        daysInMonth: daysInMonth,
+                        isComplete: data.days.size === daysInMonth || data.days.size >= 30
+                    };
+                });
+
+            return sorted;
+        }
+
+        function createMonthlyTable() {
+            const monthlyData = aggregateByMonthCombined();
+            const tbody = document.getElementById('monthlyTableBody');
+            tbody.innerHTML = '';
+
+            monthlyData.forEach((item, idx) => {
+                const row = document.createElement('tr');
+                row.style.animation = `fadeIn 0.5s ease-out ${idx * 50}ms both`;
+                
+                const monthName = new Date(item.month + '-01').toLocaleDateString('it-IT', {
+                    year: 'numeric',
+                    month: 'long'
+                });
+
+                const statusBadge = item.isComplete 
+                    ? '<span class="status-badge status-complete">✓ Completo</span>'
+                    : '<span class="status-badge status-partial">⚠ Parziale</span>';
+
+                const daysInfo = item.daysCount === item.daysInMonth 
+                    ? `${item.daysCount} giorni`
+                    : `${item.daysCount}/${item.daysInMonth} giorni`;
+
+                row.innerHTML = `
+                    <td><strong>${monthName}</strong></td>
+                    <td>${daysInfo}</td>
+                    <td>
+                        <div style="font-size: 0.9em;"><span class="cdn-indicator cdn-mainstreaming"></span>${formatBytes(item.mainstreaming)}</div>
+                        <div style="font-size: 0.9em;"><span class="cdn-indicator cdn-akamai"></span>${formatBytes(item.akamai)}</div>
+                        <div style="font-size: 1em; color: var(--success); font-weight: bold;">💚 Totale: ${formatBytes(item.total)}</div>
+                    </td>
+                    <td style="text-align: center;">${statusBadge}</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        function createComparisonCharts() {
+            createComparisonDailyChart();
+        }
+
+        function createComparisonDailyChart() {
+            // Allinea le date tra i due dataset
+            const allDates = new Set([
+                ...contentTrafficData.map(d => d.date),
+                ...akamaiDailyData.map(d => d.date)
+            ]);
+            
+            const sortedDates = Array.from(allDates).sort();
+            
+            const mainstreaminValues = sortedDates.map(date => {
+                const data = contentTrafficData.find(d => d.date === date);
+                return data ? data.value / 1e9 : 0; // Converti in GB
+            });
+            
+            const akamaiValues = sortedDates.map(date => {
+                const data = akamaiDailyData.find(d => d.date === date);
+                return data ? data.value / 1e9 : 0; // Converti in GB
+            });
+
+            // Calcola i totali (somma giornaliera)
+            const totalValues = sortedDates.map((date, idx) => {
+                return mainstreaminValues[idx] + akamaiValues[idx];
+            });
+
+            const ctx = document.getElementById('comparisonDailyChart').getContext('2d');
+            const comparisonChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [
+                        {
+                            label: 'Mainstreaming (GB)',
+                            data: mainstreaminValues,
+                            borderColor: '#ff3333',
+                            backgroundColor: 'rgba(255, 51, 51, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#ff3333',
+                            pointBorderColor: '#0a0e27',
+                            pointBorderWidth: 1,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: 'Akamai (GB)',
+                            data: akamaiValues,
+                            borderColor: '#00d4ff',
+                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#00d4ff',
+                            pointBorderColor: '#0a0e27',
+                            pointBorderWidth: 1,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: 'Totale (GB)',
+                            data: totalValues,
+                            borderColor: '#00d084',
+                            backgroundColor: 'rgba(0, 208, 132, 0.15)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#00d084',
+                            pointBorderColor: '#0a0e27',
+                            pointBorderWidth: 2,
+                            pointHoverRadius: 7
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#e0e0ff',
+                                font: { size: 13, weight: '600' },
+                                padding: 20
+                            }
+                        },
+                        filler: {
+                            propagate: true
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#a0a0c0' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#a0a0c0' },
+                            stacked: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function getCombinedChannels() {
+            const combined = {};
+
+            // Aggiungi canali Mainstreaming
+            topContentTrafficData.forEach(channel => {
+                // Estrai il nome base (parte alfabetica)
+                const baseName = channel.title.replace(/\d+$/g, '');
+                if (!combined[baseName]) {
+                    combined[baseName] = { mainstreaming: 0, akamai: 0 };
+                }
+                combined[baseName].mainstreaming += channel.traffic;
+            });
+
+            // Aggiungi canali Akamai
+            if (akamaiChannelData) {
+                akamaiChannelData.forEach(channel => {
+                    const baseName = channel.title;
+                    if (!combined[baseName]) {
+                        combined[baseName] = { mainstreaming: 0, akamai: 0 };
+                    }
+                    combined[baseName].akamai += channel.traffic;
+                });
+            }
+
+            // Converti in array e ordina per traffico totale
+            return Object.entries(combined)
+                .map(([name, data]) => ({
+                    name,
+                    mainstreaming: data.mainstreaming,
+                    akamai: data.akamai,
+                    total: data.mainstreaming + data.akamai
+                }))
+                .sort((a, b) => b.total - a.total);
+        }
+
+        function aggregateByMonthCombined() {
+            const monthlyData = {};
+
+            // Aggrega Mainstreaming per mese
+            contentTrafficData.forEach(day => {
+                const yearMonth = day.date.substring(0, 7);
+                if (!monthlyData[yearMonth]) {
+                    monthlyData[yearMonth] = {
+                        mainstreaming: 0,
+                        akamai: 0,
+                        days: new Set()
+                    };
+                }
+                monthlyData[yearMonth].mainstreaming += day.value;
+                monthlyData[yearMonth].days.add(day.date);
+            });
+
+            // Aggrega Akamai per mese
+            if (akamaiDailyData) {
+                akamaiDailyData.forEach(day => {
+                    const yearMonth = day.date.substring(0, 7);
+                    if (!monthlyData[yearMonth]) {
+                        monthlyData[yearMonth] = {
+                            mainstreaming: 0,
+                            akamai: 0,
+                            days: new Set()
+                        };
+                    }
+                    monthlyData[yearMonth].akamai += day.value;
+                    monthlyData[yearMonth].days.add(day.date);
+                });
+            }
+
+            // Converti in array ordinato
+            return Object.entries(monthlyData)
+                .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+                .map(([month, data]) => {
+                    const [year, monthNum] = month.split('-');
+                    const daysInMonth = new Date(year, monthNum, 0).getDate();
+                    
+                    return {
+                        month,
+                        mainstreaming: data.mainstreaming,
+                        akamai: data.akamai,
+                        total: data.mainstreaming + data.akamai,
+                        daysCount: data.days.size,
+                        daysInMonth: daysInMonth,
+                        isComplete: data.days.size === daysInMonth || data.days.size >= 30
+                    };
+                });
+        }
+
+        function exportPdf() {
+            var d = storedProcessedData[currentMode];
+            if (!d) return;
+
+            var chartId = 'chart-export';
+            var modeLabel = currentMode === 'viewers' ? 'Utenti Edge' : 'Traffico CDN';
+            
+            var html = '<!DOCTYPE html><html lang="it"><head>';
+            html += '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">';
+            html += '<title>Report CDN - ' + d.channelName + '</title>';
+            html += '<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"><\/script>';
+            html += '<style>';
+            html += 'body { font-family: Arial, sans-serif; margin: 40px; color: #333; background: white; }';
+            html += 'h1 { color: #003da5; border-bottom: 3px solid #003da5; padding-bottom: 10px; text-align: center; }';
+            html += 'h2 { color: #333; margin-top: 30px; }';
+            html += '.stats { display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap; justify-content: center; }';
+            html += '.stat-box { background: #f0f8ff; padding: 20px; border-radius: 8px; text-align: center; min-width: 150px; border: 1px solid #d0e8ff; }';
+            html += '.stat-value { font-size: 24px; font-weight: bold; color: #003da5; }';
+            html += '.stat-label { font-size: 12px; color: #666; margin-top: 5px; }';
+            html += '#' + chartId + ' { width: 100%; height: 500px; margin: 20px 0; }';
+            html += 'table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }';
+            html += 'th { background-color: #003da5; color: white; padding: 10px; }';
+            html += 'td { padding: 10px; border: 1px solid #ddd; }';
+            html += 'tr:nth-child(even) { background-color: #f9f9f9; }';
+            html += '.peak-row { background-color: #ffcccc; }';
+            html += '.peak-row td { color: #cc0000; font-weight: bold; }';
+            html += '.max-avg-row { background-color: #ccffcc; }';
+            html += '.max-avg-row td { color: #008800; font-weight: bold; }';
+            html += '.both-row { background-color: #e6d9ff; }';
+            html += '.both-row td { color: #5b00a3; font-weight: bold; }';
+            html += '</style></head><body>';
+            
+            html += '<h1>CDN Traffic Dashboard Report</h1>';
+            html += '<p style="text-align: center; color: #666;">' + d.channelName + ' &mdash; ' + modeLabel + '</p>';
+            html += '<p style="text-align: center; color: #999; font-size: 12px;">Report del ' + d.displayDate + '</p>';
+            
+            html += '<h2>Grafico ' + modeLabel + '</h2>';
+            html += '<div id="' + chartId + '"><\/div>';
+            
+            html += '<h2>Statistiche</h2>';
+            html += '<div class="stats">';
+            html += '<div class="stat-box"><div class="stat-value">' + formatVal(d.globalStats.max) + '</div><div class="stat-label">Massimo</div></div>';
+            html += '<div class="stat-box"><div class="stat-value">' + formatVal(d.globalStats.min) + '</div><div class="stat-label">Minimo</div></div>';
+            html += '<div class="stat-box"><div class="stat-value">' + formatVal(d.globalStats.avg) + '</div><div class="stat-label">Media</div></div>';
+            html += '</div>';
+            
+            html += '<h2>Palinsesto</h2>';
+            html += '<table><thead><tr><th>Programma</th><th>Orario</th><th>Durata</th><th>Media</th><th>Picco</th></tr></thead><tbody>';
+            for (var i = 0; i < d.processedSchedule.length; i++) {
+                var ev = d.processedSchedule[i];
+                var trClass = '';
+                if (i === d.peakProgramIdx && i === d.maxAvgProgramIdx) trClass = 'both-row';
+                else if (i === d.peakProgramIdx) trClass = 'peak-row';
+                else if (i === d.maxAvgProgramIdx) trClass = 'max-avg-row';
+                html += '<tr class="' + trClass + '">';
+                html += '<td>' + ev.name + '</td><td>' + ev.hour + '</td><td>' + ev.duration + '</td>';
+                html += '<td>' + formatVal(ev.avg) + '</td><td>' + formatVal(ev.peak) + '</td></tr>';
+            }
+            html += '</tbody></table>';
+            
+            html += '<p style="margin-top: 30px; padding: 15px; background: #f5f5f5; border-left: 4px solid #003da5; font-size: 12px;">';
+            html += '<b>Per salvare come PDF:</b><br>Premi Ctrl+P (Cmd+P su Mac) > Salva come PDF</p>';
+            
+            html += '<script>var dates = ['; 
+            for (var i = 0; i < d.timeSeries.length; i++) {
+                if (i > 0) html += ',';
+                html += '"' + d.timeSeries[i].date.toISOString() + '"';
+            }
+            html += ']; var values = [';
+            for (var i = 0; i < d.timeSeries.length; i++) {
+                if (i > 0) html += ',';
+                html += d.timeSeries[i].value;
+            }
+            html += ']; Plotly.newPlot("' + chartId + '", [{x: dates, y: values, type: "scatter", mode: "lines", fill: "tozeroy", line: {color: "#003da5"}}], {autosize: true, margin: {l: 50, r: 50, t: 50, b: 50}}, {responsive: true, displayModeBar: false});<\/script>';
+            
+            html += '</body></html>';
+
+            var blob = new Blob([html], { type: 'text/html' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'report_' + d.dateInput.replace(/-/g, '') + '.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Aggiungi event listener al bottone
+        document.addEventListener('DOMContentLoaded', () => {
+            const exportBtn = document.getElementById('exportPdfBtn');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', exportPdf);
+            }
+        });
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1000; // Sistema decimale per dati CDN
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showMessage(message, type) {
+            const errorEl = document.getElementById('errorMessage');
+            const successEl = document.getElementById('successMessage');
+
+            if (type === 'error') {
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+                successEl.style.display = 'none';
+                setTimeout(() => errorEl.style.display = 'none', 5000);
+            } else {
+                successEl.textContent = message;
+                successEl.style.display = 'block';
+                errorEl.style.display = 'none';
+                setTimeout(() => successEl.style.display = 'none', 3000);
+            }
+        }
+    </script>
+</body>
+</html>
